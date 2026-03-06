@@ -8,7 +8,7 @@ import java.util.*
  */
 object ProtocolLogger {
     private val logs = mutableListOf<ProtocolLogEntry>()
-    private const val MAX_LOGS = 50
+    private const val MAX_LOGS = 200
 
     @Synchronized
     fun log(type: String, message: String) {

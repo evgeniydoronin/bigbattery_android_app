@@ -3,7 +3,6 @@ package com.zetarapower.monitor
 import android.Manifest
 import android.app.AlertDialog
 import android.bluetooth.BluetoothAdapter
-import android.bluetooth.BluetoothGatt
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -31,13 +30,11 @@ import androidx.navigation.ui.NavigationUI
 import androidx.navigation.ui.setupWithNavController
 import com.bosphere.filelogger.FL
 import com.clj.fastble.BleManager
-import com.clj.fastble.callback.BleGattCallback
-import com.clj.fastble.callback.BleMtuChangedCallback
 import com.clj.fastble.data.BleDevice
-import com.clj.fastble.exception.BleException
 import com.google.android.material.bottomnavigation.BottomNavigationView
 // Временно отключено из-за проблем с доступом к JitPack
 // import com.jaeger.library.StatusBarUtil
+import com.zetarapower.monitor.bluetooth.BleAutoReconnectManager
 import com.zetarapower.monitor.bluetooth.ZetaraBleUUID
 import com.zetarapower.monitor.diagnostics.ProtocolLogger
 import com.zetarapower.monitor.ui.fragment.ConnectCallback
@@ -99,6 +96,18 @@ class MainActivity : AppCompatActivity() {
             addSplash()
         }
         mainViewModel = ViewModelProviders.of(this)[MainViewModel::class.java]
+
+        // Initialize auto-reconnect manager
+        BleAutoReconnectManager.init(this)
+        BleAutoReconnectManager.onReconnected = { bleDevice, uuid ->
+            ProtocolLogger.log("RECONNECT", "App notified of reconnection - starting BMS data")
+            mainViewModel?.getBMSData(bleDevice, uuid)
+            startTimer()
+        }
+        BleAutoReconnectManager.onDisconnected = {
+            ProtocolLogger.log("RECONNECT", "App notified of disconnect - stopping timer")
+            resetTimerData()
+        }
 
         mainViewModel?.updateStatus?.observe(this, Observer<String> {
             val deviceConnected = "Device Not Connected" != it?.toString()
@@ -228,51 +237,19 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         FL.i("MainActivity", "onResume")
-        if (BleManager.getInstance().allConnectedDevice != null
-            && BleManager.getInstance().allConnectedDevice.isNotEmpty()
-        ) {
-            FL.i("MainActivity", "onResume startTimer")
-            mainViewModel?.removeNotifyStatus(BleManager.getInstance().allConnectedDevice[0])
-            if (!BleManager.getInstance().isConnected(BleManager.getInstance().allConnectedDevice[0])) {
-                FL.i("MainActivity", "onResume disConnected")
-                ProtocolLogger.log("RECONNECT", "Device disconnected, attempting auto-reconnect...")
-                BleManager.getInstance().connect(BleManager.getInstance().allConnectedDevice[0], object : BleGattCallback() {
-                    override fun onStartConnect() {
-                        ProtocolLogger.log("RECONNECT", "Auto-reconnect started")
-                    }
-                    override fun onConnectFail(bleDevice: BleDevice?, exception: BleException?) {
-                        ProtocolLogger.log("RECONNECT", "Auto-reconnect FAILED: ${exception?.description ?: "unknown error"}")
-                    }
-                    override fun onConnectSuccess(
-                        bleDevice: BleDevice?,
-                        gatt: BluetoothGatt?,
-                        status: Int
-                    ) {
-                        FL.i("MainActivity", "onResume connected success")
-                        ProtocolLogger.log("RECONNECT", "Auto-reconnect SUCCESS: ${bleDevice?.name ?: bleDevice?.mac}")
-                        BleManager.getInstance()
-                            .setMtu(bleDevice, 510, object : BleMtuChangedCallback() {
-                                override fun onSetMTUFailure(exception: BleException) {
-                                    FL.e(TAG, "SetMTUFailure:$exception")
-                                    BleManager.getInstance().disconnect(bleDevice)
-                                }
-                                override fun onMtuChanged(mtu: Int) {
-                                    FL.i(TAG, "onMtuChanged: $mtu")
-                                }
-                            })
-                    }
-                    override fun onDisConnected(
-                        isActiveDisConnected: Boolean,
-                        device: BleDevice?,
-                        gatt: BluetoothGatt?,
-                        status: Int
-                    ) {
-                        val reason = if (isActiveDisConnected) "user initiated" else "connection lost"
-                        ProtocolLogger.log("RECONNECT", "Disconnected after reconnect attempt: ${device?.name}, reason: $reason")
-                    }
-                })
+
+        val devices = BleManager.getInstance().allConnectedDevice
+        if (devices != null && devices.isNotEmpty()) {
+            mainViewModel?.removeNotifyStatus(devices[0])
+            if (BleManager.getInstance().isConnected(devices[0])) {
+                startTimer()
+            } else {
+                // Device in list but not connected - use auto-reconnect manager
+                BleAutoReconnectManager.checkAndReconnectOnResume()
             }
-            startTimer()
+        } else {
+            // No device in list - check if we have a saved MAC
+            BleAutoReconnectManager.checkAndReconnectOnResume()
         }
     }
 
@@ -443,6 +420,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
+        BleAutoReconnectManager.onManualDisconnect()
+        BleAutoReconnectManager.destroy()
         BleManager.getInstance().disconnectAllDevice()
         BleManager.getInstance().destroy()
         FL.i("MainActivity", "onDestroy")
