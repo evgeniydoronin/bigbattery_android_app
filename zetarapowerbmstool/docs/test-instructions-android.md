@@ -44,6 +44,11 @@ Fill in after each test. Mark PASS or FAIL.
 | 4 | Protocol Change + Save | ✅ PASS | ID1 | P02-SLK | P03-SCH | Build 3.0.6, save + restart OK |
 | 5 | Mid-Session Reconnect → Settings | 🔄 PARTIAL | ID1 | P02-SLK | P03-SCH | Build 3.0.7: banner ✅, auto-reconnect ❌ (not in scope) |
 | 6 | Home Screen Cards | ✅ PASS | ID1 | P06-LUX | P02-LUX | Build 3.0.7, battery BB-51.2V100Ah-0000 |
+| 7 | CAN/RS485 Locked for Non-ID1 | | | | | Build 3.0.8 |
+| 8 | Auto-Reconnect — Walk Away/Back | | | | | Build 3.0.8 |
+| 9 | Auto-Reconnect — App Background | | | | | Build 3.0.8 |
+| 10 | Auto-Reconnect — Battery Power Cycle | | | | | Build 3.0.8 |
+| 11 | Information Banner Text | | | | | Build 3.0.8 |
 
 **App Version:** _______________
 **Phone Model:** _______________
@@ -295,6 +300,167 @@ If after 10 seconds the app does NOT reconnect:
 4. Notes — short: `ID: ok/-- `, `CAN: ok/--`, `RS485: ok/--`, `match Settings: yes/no`
 
 > Cards load ~2 seconds after BMS data. If you see "--" briefly and then values appear, that is normal. Only mark FAIL if values stay "--" after 10 seconds.
+
+---
+
+## Test 7: CAN/RS485 Locked for Non-ID1 (CRITICAL)
+
+**Goal:** Verify CAN and RS485 cards are NOT tappable when Module ID is set to 2-16.
+
+### Steps
+
+1. Go to Settings screen
+2. Ensure the app is connected (banner shows "Connected")
+3. Tap the **Module ID card**
+4. Select **ID2** (or any value other than ID1)
+5. Check: the status label below Module ID shows the new selection
+6. Try to tap the **CAN Protocol card**
+7. Try to tap the **RS485 Protocol card**
+8. Check: the **Save Button** is active (you changed Module ID)
+
+### Expected Result
+
+- After step 4: Module ID shows ID2 (or the selected value)
+- After step 5: status label shows pending change
+- Step 6: CAN card is **visually dimmed** and **does NOT respond** to tap (no dropdown)
+- Step 7: RS485 card is **visually dimmed** and **does NOT respond** to tap (no dropdown)
+- No dropdown should appear when tapping dimmed CAN or RS485 cards
+
+### If FAILED
+
+1. Screenshot Settings screen showing dimmed cards
+2. Diagnostics → **Send Logs**
+3. Notes — `CAN tappable: yes/no`, `RS485 tappable: yes/no`, `dropdown appeared: yes/no`
+
+### After this test
+**Restore Module ID:** tap Module ID card, select ID1, tap Save to restore original settings.
+
+---
+
+## Test 8: Auto-Reconnect — Walk Away and Back (CRITICAL)
+
+**Goal:** Verify the app automatically reconnects when battery goes out of BLE range and comes back.
+
+### Steps
+
+1. Connect to the battery module, wait for data to load on Home screen
+2. **Write down** the values: Voltage, Current, SOC, Selected ID, CAN, RS485
+3. **Walk away** from the battery module (~10+ meters, different room)
+4. Wait 10-15 seconds — the app should show disconnection on Home screen
+5. **Walk back** to the battery module (within 3-5 meters)
+6. **Do NOT tap anything** — just wait
+7. Wait up to 30 seconds
+8. Check: does the app reconnect automatically?
+9. If reconnected, check Home screen values: Voltage, Current, Selected ID, CAN, RS485
+
+### Expected Result
+
+- Step 4: Home screen shows disconnection (values may show "--" or stop updating)
+- Step 8: App automatically reconnects **without manual action**
+- Step 9: All values restore — match what you wrote in step 2
+- No crash, no freeze
+
+### Alternative (if auto-reconnect does not happen after 30 seconds)
+
+1. Note this as **PARTIAL** — auto-reconnect did not work
+2. Connect manually (tap Bluetooth card → scan → tap module)
+3. Check values after manual reconnect
+
+### If FAILED
+
+1. Screenshot Home screen after walking back (before and after reconnect)
+2. Diagnostics → **Send Logs** (IMPORTANT — logs show reconnect attempts and timing)
+3. Notes — `waited Xs`, `auto-reconnect: yes/no`, `manual reconnect needed: yes/no`, `values restored: yes/no`
+
+> Logs now include detailed RECONNECT events with attempt counts and timing. These are critical for debugging — always send logs for this test even if it passes.
+
+---
+
+## Test 9: Auto-Reconnect — App in Background (IMPORTANT)
+
+**Goal:** Verify auto-reconnect works when the app was in background during disconnection.
+
+### Steps
+
+1. Connect to the battery module, verify data loads
+2. **Write down** the Home screen values
+3. Press the **Home button** (send app to background, do NOT kill it)
+4. **Walk away** from the battery module (~10+ meters)
+5. Wait 15 seconds
+6. **Walk back** to the battery module (within 3-5 meters)
+7. Wait 5 seconds
+8. **Open the app** (tap the app icon or switch from recent apps)
+9. Wait up to 15 seconds
+10. Check: does the app reconnect and show data?
+
+### Expected Result
+
+- Step 10: App reconnects (auto or upon resume) and shows correct values
+- Values match what you wrote in step 2
+- No crash on app resume
+
+### If FAILED
+
+1. Screenshot Home screen after opening app
+2. Diagnostics → **Send Logs**
+3. Notes — `auto-reconnect on resume: yes/no`, `waited Xs`, `crash: yes/no`
+
+---
+
+## Test 10: Auto-Reconnect — Battery Power Cycle (IMPORTANT)
+
+**Goal:** Verify auto-reconnect works when the battery module is powered off and back on.
+
+### Steps
+
+1. Connect to the battery module, verify data loads
+2. **Write down** the Home screen values
+3. **Turn OFF the battery module** (power button or disconnect power)
+4. Wait for the app to show disconnection
+5. **Turn ON the battery module**
+6. Wait for the battery to boot (usually 5-10 seconds)
+7. **Do NOT tap anything** — just wait
+8. Wait up to 60 seconds for auto-reconnect
+9. Check: does the app reconnect automatically?
+
+### Expected Result
+
+- Step 4: App shows disconnection
+- Step 9: App automatically reconnects
+- Values restore after reconnection
+
+### Alternative (if auto-reconnect does not happen after 60 seconds)
+
+1. Note as **PARTIAL**
+2. Connect manually
+3. Check values
+
+### If FAILED
+
+1. Screenshot Home screen
+2. Diagnostics → **Send Logs**
+3. Notes — `battery off duration: Xs`, `waited Xs for reconnect`, `auto: yes/no`, `values ok: yes/no`
+
+---
+
+## Test 11: Information Banner Text (QUICK)
+
+**Goal:** Verify the updated information banner text on Settings screen.
+
+### Steps
+
+1. Go to Settings screen
+2. Look at the text below the Save button
+
+### Expected Result
+
+- Text reads: **"After saving, restart the battery using the power button, then reconnect to the app to verify the changes."**
+- Text is NOT: "The battery will restart automatically after saving settings..."
+
+### If FAILED
+
+1. Screenshot showing the text
+2. Notes — what text is shown
 
 ---
 
@@ -563,6 +729,133 @@ When you tap Save in Settings, the battery module restarts. This is **normal beh
 4. Заметка: `ID: ок/--`, `CAN: ок/--`, `RS485: ок/--`, `совпадают с Settings: да/нет`
 
 > Карточки загружаются ~2 секунды после BMS данных. Если "--" мелькнуло на секунду и потом появились значения — это нормально. Отмечать FAIL только если "--" остаётся дольше 10 секунд.
+
+---
+
+---
+
+### Тест 7: CAN/RS485 заблокированы для не-ID1 (CRITICAL)
+
+**Цель:** Проверить, что карточки CAN и RS485 НЕ нажимаются, когда Module ID = 2-16.
+
+1. Перейти на экран Settings
+2. Убедиться, что подключены (баннер — "Connected")
+3. Нажать на **карточку Module ID**
+4. Выбрать **ID2** (или любое значение кроме ID1)
+5. Проверить: статус под Module ID показывает новый выбор
+6. Попробовать нажать **карточку CAN Protocol**
+7. Попробовать нажать **карточку RS485 Protocol**
+
+**Ожидаемый результат:**
+- Шаг 6: CAN карточка **затемнена** и **НЕ реагирует** на нажатие (выпадающий список не появляется)
+- Шаг 7: RS485 карточка **затемнена** и **НЕ реагирует** на нажатие
+
+**Если не прошёл:**
+1. Скриншот Settings с затемнёнными карточками
+2. Diagnostics → **Send Logs**
+3. Заметка: `CAN нажимается: да/нет`, `RS485 нажимается: да/нет`, `выпадающий список: да/нет`
+
+**После теста:** вернуть Module ID на ID1 через Save.
+
+---
+
+### Тест 8: Авто-реконнект — уйти и вернуться (CRITICAL)
+
+**Цель:** Проверить, что приложение автоматически переподключается, когда батарея выходит из зоны BLE и возвращается.
+
+1. Подключиться к модулю батареи, дождаться загрузки данных на Home
+2. **Записать** значения: Voltage, Current, SOC, Selected ID, CAN, RS485
+3. **Уйти** от модуля батареи (~10+ метров, другая комната)
+4. Подождать 10-15 секунд — приложение должно показать отключение
+5. **Вернуться** к модулю батареи (в пределах 3-5 метров)
+6. **НЕ нажимать ничего** — просто ждать
+7. Подождать до 30 секунд
+8. Проверить: переподключилось ли приложение автоматически?
+9. Проверить значения на Home screen
+
+**Ожидаемый результат:**
+- Шаг 4: Home показывает отключение
+- Шаг 8: Приложение переподключается **без ручных действий**
+- Шаг 9: Все значения восстановились
+
+**Если авто-реконнект не сработал через 30 секунд:** отметить как PARTIAL, подключиться вручную.
+
+**Если не прошёл:**
+1. Скриншот Home screen
+2. Diagnostics → **Send Logs** (ВАЖНО — логи покажут попытки реконнекта)
+3. Заметка: `ждал Xс`, `авто-реконнект: да/нет`, `ручной: да/нет`, `значения восстановились: да/нет`
+
+> Логи теперь включают подробные RECONNECT события с номерами попыток и таймингами. Они критичны для отладки — отправляйте логи даже если тест прошёл.
+
+---
+
+### Тест 9: Авто-реконнект — приложение в фоне (IMPORTANT)
+
+**Цель:** Проверить авто-реконнект когда приложение было в фоне во время отключения.
+
+1. Подключиться к модулю, проверить данные
+2. **Записать** значения Home screen
+3. Нажать **кнопку Home** (отправить приложение в фон, НЕ убивать)
+4. **Уйти** от модуля (~10+ метров)
+5. Подождать 15 секунд
+6. **Вернуться** к модулю (3-5 метров)
+7. Подождать 5 секунд
+8. **Открыть приложение** (нажать иконку или выбрать из последних)
+9. Подождать до 15 секунд
+10. Проверить: переподключилось и показывает данные?
+
+**Ожидаемый результат:**
+- Шаг 10: Приложение переподключается и показывает правильные значения
+- Нет краша при возврате в приложение
+
+**Если не прошёл:**
+1. Скриншот Home screen
+2. Diagnostics → **Send Logs**
+3. Заметка: `авто-реконнект при возврате: да/нет`, `ждал Xс`, `краш: да/нет`
+
+---
+
+### Тест 10: Авто-реконнект — перезагрузка батареи (IMPORTANT)
+
+**Цель:** Проверить авто-реконнект при выключении/включении модуля батареи.
+
+1. Подключиться к модулю, проверить данные
+2. **Записать** значения Home screen
+3. **Выключить модуль батареи** (кнопка питания)
+4. Подождать, пока приложение покажет отключение
+5. **Включить модуль батареи**
+6. Подождать загрузку батареи (обычно 5-10 секунд)
+7. **НЕ нажимать ничего** — просто ждать
+8. Подождать до 60 секунд
+9. Проверить: переподключилось автоматически?
+
+**Ожидаемый результат:**
+- Шаг 4: Приложение показывает отключение
+- Шаг 9: Автоматическое переподключение, значения восстановились
+
+**Если авто-реконнект не сработал через 60 секунд:** отметить как PARTIAL, подключиться вручную.
+
+**Если не прошёл:**
+1. Скриншот Home screen
+2. Diagnostics → **Send Logs**
+3. Заметка: `батарея выключена Xс`, `ждал реконнект Xс`, `авто: да/нет`, `значения ок: да/нет`
+
+---
+
+### Тест 11: Текст информационного баннера (QUICK)
+
+**Цель:** Проверить обновлённый текст под кнопкой Save.
+
+1. Перейти на экран Settings
+2. Посмотреть текст под кнопкой Save
+
+**Ожидаемый результат:**
+- Текст: **"After saving, restart the battery using the power button, then reconnect to the app to verify the changes."**
+- Текст НЕ: "The battery will restart automatically after saving settings..."
+
+**Если не прошёл:**
+1. Скриншот с текстом
+2. Заметка: какой текст показывается
 
 ---
 
