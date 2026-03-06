@@ -284,6 +284,8 @@ class SettingsFragmentNew : Fragment() {
      */
     private fun updateCANRS485Availability(moduleId: Int) {
         if (moduleId != 1) {
+            canContainer.isClickable = false
+            rs485Container.isClickable = false
             selectedCANText.isEnabled = false
             selectedRS485Text.isEnabled = false
             selectedCANText.alpha = 0.5f
@@ -291,6 +293,8 @@ class SettingsFragmentNew : Fragment() {
             canContainer.alpha = 0.6f
             rs485Container.alpha = 0.6f
         } else {
+            canContainer.isClickable = true
+            rs485Container.isClickable = true
             selectedCANText.isEnabled = true
             selectedRS485Text.isEnabled = true
             selectedCANText.alpha = 1.0f
