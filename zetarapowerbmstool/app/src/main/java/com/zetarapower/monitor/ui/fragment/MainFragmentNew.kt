@@ -414,14 +414,14 @@ class MainFragmentNew : Fragment() {
             powerValue.text = "-- W"
         }
         
-        // Max Cell Temp - максимум по температурам ячеек, посчитанный самим BMS
-        // (поле tempEnv, смещение 40 / TEMP_MAX_INDEX). Это НЕ датчик окружающей среды
-        // и не отдельный физический датчик, поэтому в среднее Total Temp он не входит.
+        // Int. Temp. - температура платы BMS (поле tempPCB, смещение 36).
+        // Источник тот же, что и на iOS, и тот же, что у строки "PCB Temperature"
+        // в списке датчиков на вкладке Temperature.
         // Значение приходит в Цельсиях. Правило валидности то же: != 0 и диапазон -40..100
-        val maxCellTempC = data.tempEnv.toInt()
-        if (maxCellTempC != 0 && maxCellTempC >= -40 && maxCellTempC <= 100) {
-            val maxCellTempF = (maxCellTempC * 9) / 5 + 32
-            internalTempValue.text = "${maxCellTempF}°F/${maxCellTempC}°C"
+        val internalTempC = data.tempPCB.toInt()
+        if (internalTempC != 0 && internalTempC >= -40 && internalTempC <= 100) {
+            val internalTempF = (internalTempC * 9) / 5 + 32
+            internalTempValue.text = "${internalTempF}°F/${internalTempC}°C"
         } else {
             internalTempValue.text = "-- °F/-- °C"
         }
