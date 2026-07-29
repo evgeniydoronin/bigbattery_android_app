@@ -3,7 +3,7 @@
 ## 1. Общая информация
 
 - **Package**: `com.zetarapower.monitor.bl`
-- **Version**: 3.0.9 (versionCode 21)
+- **Version**: 3.0.10 (versionCode 22)
 - **Min SDK**: 21 (Android 5.0)
 - **Target SDK**: 35 (Android 15)
 - **Язык**: Kotlin 1.8.10
@@ -273,8 +273,8 @@ productFlavors {
     battery {
         applicationId "com.zetarapower.monitor.bl"
         dimension "company"
-        versionName "3.0.9"
-        versionCode  21
+        versionName "3.0.10"
+        versionCode  22
     }
 }
 ```
