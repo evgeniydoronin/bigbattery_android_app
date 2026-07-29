@@ -41,6 +41,7 @@ import com.clj.fastble.data.BleDevice
 import com.clj.fastble.exception.BleException
 import com.zetarapower.monitor.R
 import com.zetarapower.monitor.app.PowerMonitorApp
+import com.zetarapower.monitor.bluetooth.BleAutoReconnectManager
 import com.zetarapower.monitor.bluetooth.BleUUIDs
 import com.zetarapower.monitor.bluetooth.ZetaraBleUUID
 import com.zetarapower.monitor.logic.PowerMonitorBlueTooth
@@ -309,6 +310,9 @@ class ScanFragmentNew : DialogFragment() {
                 val reason = if (isActiveDisConnected) "user initiated" else "connection lost"
                 ProtocolLogger.log("CONNECTION", "DISCONNECTED: ${bleDevice.name ?: bleDevice.mac}, reason: $reason, status: $status")
                 isConnecting = false
+                if (!isActiveDisConnected) {
+                    BleAutoReconnectManager.onConnectionLost(bleDevice)
+                }
             }
         })
     }
@@ -357,6 +361,7 @@ class ScanFragmentNew : DialogFragment() {
                             Log.i(TAG, "onMtuChanged: $mtu")
                             FL.i(TAG, "onMtuChanged: $mtu")
                             BleManager.getInstance().cancelScan()
+                            BleAutoReconnectManager.onDeviceConnected(bleDevice)
                             dismiss()
                             connectCallback?.onConnected(bleDevice, connectedBleUUID)
                         }
