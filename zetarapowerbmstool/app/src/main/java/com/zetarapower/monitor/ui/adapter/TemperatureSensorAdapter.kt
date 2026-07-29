@@ -22,7 +22,12 @@ data class TemperatureSensorItem(
     val sensorType: SensorType,
     val sensorNumber: Int,
     val temperatureCelsius: Int,
-    val temperatureFahrenheit: Int
+    val temperatureFahrenheit: Int,
+    // Прошло ли значение правило валидности (!= 0 и в диапазоне -40..100).
+    // Невалидные датчики показываются прочерками. Отдельный флаг нужен потому,
+    // что отрицательная температура (например -5°C) - валидна и больше не может
+    // служить признаком "нет данных"
+    val isValid: Boolean
 ) {
     enum class SensorType {
         PCB,        // PCB Temperature
@@ -42,69 +47,45 @@ class TemperatureSensorAdapter : RecyclerView.Adapter<TemperatureSensorAdapter.T
      */
     fun updateTemperatureSensors(pcbTemp: Byte, cellTemps: ByteArray) {
         val items = mutableListOf<TemperatureSensorItem>()
-        
+
         // Конвертация температуры из Celsius в Fahrenheit
         fun celsiusToFahrenheit(celsius: Int): Int {
             return (celsius * 9 / 5) + 32
         }
-        
-        // Проверяем, есть ли реальные данные
+
+        // Правило валидности - то же самое, что и для плитки Total Temp на главном экране:
+        // значение != 0 и лежит в диапазоне -40..100 (включительно)
+        fun isValidTemp(celsius: Int): Boolean {
+            return celsius != 0 && celsius >= -40 && celsius <= 100
+        }
+
+        // PCB Temperature - всегда одной строкой, невалидное значение = прочерки
         val pcbTempInt = pcbTemp.toInt()
-        val hasRealPcbData = pcbTempInt != 0
-        val hasRealCellData = cellTemps.any { it.toInt() != 0 }
-        val hasRealData = hasRealPcbData || hasRealCellData
-        
-        if (hasRealData) {
-            // Есть реальные данные - показываем только валидные датчики
-            if (hasRealPcbData) {
-                items.add(
-                    TemperatureSensorItem(
-                        sensorType = TemperatureSensorItem.SensorType.PCB,
-                        sensorNumber = 0,
-                        temperatureCelsius = pcbTempInt,
-                        temperatureFahrenheit = celsiusToFahrenheit(pcbTempInt)
-                    )
-                )
-            }
-            
-            for (i in cellTemps.indices) {
-                val cellTempInt = cellTemps[i].toInt()
-                if (cellTempInt != 0) {
-                    items.add(
-                        TemperatureSensorItem(
-                            sensorType = TemperatureSensorItem.SensorType.CELL,
-                            sensorNumber = i + 1,
-                            temperatureCelsius = cellTempInt,
-                            temperatureFahrenheit = celsiusToFahrenheit(cellTempInt)
-                        )
-                    )
-                }
-            }
-        } else {
-            // Нет реальных данных - показываем датчики с прочерками
-            // PCB Temperature
+        items.add(
+            TemperatureSensorItem(
+                sensorType = TemperatureSensorItem.SensorType.PCB,
+                sensorNumber = 0,
+                temperatureCelsius = pcbTempInt,
+                temperatureFahrenheit = celsiusToFahrenheit(pcbTempInt),
+                isValid = isValidTemp(pcbTempInt)
+            )
+        )
+
+        // 4 Cell Temperature датчика (как в iOS) - всегда 4 строки,
+        // невалидные значения показываются прочерками
+        for (i in 0 until 4) {
+            val cellTempInt = if (i < cellTemps.size) cellTemps[i].toInt() else 0
             items.add(
                 TemperatureSensorItem(
-                    sensorType = TemperatureSensorItem.SensorType.PCB,
-                    sensorNumber = 0,
-                    temperatureCelsius = -1, // Placeholder для прочерков
-                    temperatureFahrenheit = -1
+                    sensorType = TemperatureSensorItem.SensorType.CELL,
+                    sensorNumber = i + 1,
+                    temperatureCelsius = cellTempInt,
+                    temperatureFahrenheit = celsiusToFahrenheit(cellTempInt),
+                    isValid = isValidTemp(cellTempInt)
                 )
             )
-            
-            // 4 Cell Temperature датчика (как в iOS)
-            for (i in 1..4) {
-                items.add(
-                    TemperatureSensorItem(
-                        sensorType = TemperatureSensorItem.SensorType.CELL,
-                        sensorNumber = i,
-                        temperatureCelsius = -1, // Placeholder для прочерков
-                        temperatureFahrenheit = -1
-                    )
-                )
-            }
         }
-        
+
         temperatureSensors = items
         notifyDataSetChanged()
     }
@@ -147,9 +128,9 @@ class TemperatureSensorAdapter : RecyclerView.Adapter<TemperatureSensorAdapter.T
                 }
             }
             
-            // Форматируем температуру - прочерки для placeholder'ов
-            if (item.temperatureCelsius < 0 || item.temperatureFahrenheit < 0) {
-                // Placeholder - показываем прочерки
+            // Форматируем температуру - прочерки только для невалидных значений.
+            // Отрицательная температура (например -5°C) валидна и отображается как есть
+            if (!item.isValid) {
                 temperatureValue.text = "-- °F / -- °C"
             } else {
                 // Реальные данные - форматируем как в iOS: "75°F / 24°C"

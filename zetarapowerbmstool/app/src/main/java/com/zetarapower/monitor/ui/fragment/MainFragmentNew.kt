@@ -449,12 +449,26 @@ class MainFragmentNew : Fragment() {
             totalCurrentValue.text = "-- A"
         }
 
-        // Total Temperature - используем tempEnv (температура окружающей среды)
-        if (data.tempEnv.toInt() != 0) {
-            // Конвертируем из Fahrenheit в Celsius для отображения обеих единиц
-            val tempF = data.tempEnv.toInt()
-            val tempC = ((tempF - 32) * 5 / 9)
-            totalTemperatureValue.text = "${tempF}°F/${tempC}°C"
+        // Total Temperature - среднее по валидным датчикам: PCB + 4 ячейки.
+        // tempEnv НЕ участвует: это вычисленный BMS максимум по ячейкам (TEMP_MAX_INDEX),
+        // а не отдельный физический датчик - иначе получаем двойной учёт самой горячей ячейки.
+        // Все датчики приходят уже в Цельсиях. Валидным считается значение != 0 в диапазоне -40..100.
+        val tempInputs = mutableListOf<Int>()
+        tempInputs.add(data.tempPCB.toInt())
+        for (cellTemp in data.cellTempArray) {
+            tempInputs.add(cellTemp.toInt())
+        }
+        val validTemps = tempInputs.filter { it != 0 && it >= -40 && it <= 100 }
+
+        if (validTemps.isNotEmpty()) {
+            // Целочисленное округление к ближайшему (без float) - чтобы Android и iOS
+            // давали побитово одинаковый результат на одних и тех же данных
+            val sum = validTemps.sum()
+            val count = validTemps.size
+            val avgC = if (sum >= 0) (sum + count / 2) / count else (sum - count / 2) / count
+            // Та же целочисленная формула, что и в TemperatureSensorAdapter
+            val avgF = (avgC * 9) / 5 + 32
+            totalTemperatureValue.text = "${avgF}°F/${avgC}°C"
         } else {
             totalTemperatureValue.text = "-- °F/-- °C"
         }
