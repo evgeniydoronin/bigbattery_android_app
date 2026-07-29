@@ -254,7 +254,7 @@
                     android:id="@+id/internal_temp_value"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="-- °F"
+                    android:text="-- °F/-- °C"
                     android:textSize="15sp"
                     android:textStyle="bold"
                     android:textColor="@color/bb_on_surface" />
@@ -262,7 +262,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Int. Temp."
+                    android:text="Max Cell Temp"
                     android:textSize="12sp"
                     android:textColor="@color/colorInfoTitle"
                     android:layout_marginTop="4dp" />

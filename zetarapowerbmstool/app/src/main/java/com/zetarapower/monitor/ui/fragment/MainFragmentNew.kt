@@ -414,11 +414,16 @@ class MainFragmentNew : Fragment() {
             powerValue.text = "-- W"
         }
         
-        // Внутренняя температура
-        if (data.tempEnv.toInt() != 0) {
-            internalTempValue.text = "${data.tempEnv}°F"
+        // Max Cell Temp - максимум по температурам ячеек, посчитанный самим BMS
+        // (поле tempEnv, смещение 40 / TEMP_MAX_INDEX). Это НЕ датчик окружающей среды
+        // и не отдельный физический датчик, поэтому в среднее Total Temp он не входит.
+        // Значение приходит в Цельсиях. Правило валидности то же: != 0 и диапазон -40..100
+        val maxCellTempC = data.tempEnv.toInt()
+        if (maxCellTempC != 0 && maxCellTempC >= -40 && maxCellTempC <= 100) {
+            val maxCellTempF = (maxCellTempC * 9) / 5 + 32
+            internalTempValue.text = "${maxCellTempF}°F/${maxCellTempC}°C"
         } else {
-            internalTempValue.text = "-- °F"
+            internalTempValue.text = "-- °F/-- °C"
         }
     }
 
