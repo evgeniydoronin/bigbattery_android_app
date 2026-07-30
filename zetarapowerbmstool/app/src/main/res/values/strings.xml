@@ -82,7 +82,7 @@
     <string name="diagnostics_cell_count">Cell Count</string>
     <string name="diagnostics_cell">Cell %1$d</string>
     <string name="diagnostics_temp_pcb">PCB</string>
-    <string name="diagnostics_temp_env">Environment</string>
+    <string name="diagnostics_temp_env">Max Cell Temp</string>
     <string name="diagnostics_temp_sensor">Sensor %1$d</string>
 
     <!-- Diagnostics Event Types -->

@@ -514,7 +514,6 @@
                     android:layout_weight="1"
                     android:text="Summary"
                     android:textSize="15sp"
-                    android:textStyle="bold"
                     android:textColor="@color/bb_green"
                     android:background="@drawable/tab_selected_bg"
                     android:padding="10dp"
